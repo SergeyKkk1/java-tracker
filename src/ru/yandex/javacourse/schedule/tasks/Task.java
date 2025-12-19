@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 public class Task {
-	protected int id;
+	protected Integer id;
 	protected String name;
 	protected TaskStatus status;
 	protected String description;
@@ -47,7 +47,9 @@ public class Task {
 		this.type = type;
 	}
 
-	public int getId() {
+	protected Task() {}
+
+	public Integer getId() {
 		return id;
 	}
 
@@ -117,7 +119,7 @@ public class Task {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		Task task = (Task) o;
-		return id == task.id;
+		return Objects.equals(id, task.id);
 	}
 
 	@Override

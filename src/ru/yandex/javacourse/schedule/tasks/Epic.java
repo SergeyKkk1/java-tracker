@@ -21,8 +21,12 @@ public class Epic extends Task {
 		super(id, name, description, status, TaskType.EPIC);
 	}
 
+	private Epic() {
+        super();
+    }
+
 	public void addSubtask(Task subtask) {
-		if (this.id == subtask.id) {
+		if (Objects.equals(this.id, subtask.id)) {
 			System.out.println("WARN epic should not add itself as subtask");
 		} else if (subtaskIdToSubtask.containsKey(id)) {
 			System.out.println("WARN should add distinct subtask ids");

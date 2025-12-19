@@ -2,7 +2,11 @@ package ru.yandex.javacourse.schedule.manager;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
-import ru.yandex.javacourse.schedule.tasks.*;
+import ru.yandex.javacourse.schedule.tasks.Epic;
+import ru.yandex.javacourse.schedule.tasks.Subtask;
+import ru.yandex.javacourse.schedule.tasks.Task;
+import ru.yandex.javacourse.schedule.tasks.TaskStatus;
+import ru.yandex.javacourse.schedule.tasks.TaskType;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,7 +18,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public abstract class TaskManagersTest<T extends TaskManager> {
     private static final Path TASKS_FILE = Paths.get("tasks.csv");
@@ -39,25 +47,15 @@ public abstract class TaskManagersTest<T extends TaskManager> {
 
     @Test
     public void testAddTaskWithInterceptingDuration() {
-        Task task = new Task("Test 1", "Testing task 1", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(3), LocalDateTime.now());
-        Task task2 = new Task("Test 2", "Testing task 2", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(4), LocalDateTime.now().minusDays(2));
-        Task task3 = new Task("Test 3", "Testing task 3", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(10), LocalDateTime.now().minusDays(2));
-        Task task4 = new Task("Test 4", "Testing task 4", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(1), LocalDateTime.now().plusDays(1));
-
-        manager.addNewTask(task);
-        manager.addNewTask(task2);
-        manager.addNewTask(task3);
-        manager.addNewTask(task4);
+        assertThrows(TaskInterceptsWithOtherException.class, () -> createTasks(0));
 
         assertEquals(1, manager.getTasks().size(), "only one task should be added");
         Task addedTask = manager.getTasks().getFirst();
-        assertEquals(task, addedTask, "added task id should be set");
-        Task byIdTask = manager.getTask(task.getId());
-        assertEquals(task, byIdTask, "added task id should be found");
+        assertNotNull(addedTask.getId(), "added task id should be set");
     }
 
     @Test
-    public void testAddTaskWithId(){
+    public void testAddTaskWithId() {
         Task task = new Task(42, "Test 1", "Testing task 1", TaskStatus.NEW, TaskType.TASK, Duration.ofMinutes(20), LocalDateTime.now());
         manager.addNewTask(task);
         assertEquals(1, manager.getTasks().size(), "task should be added");
@@ -66,7 +64,7 @@ public abstract class TaskManagersTest<T extends TaskManager> {
     }
 
     @Test
-    public void testAddTaskWithAndWithoutId(){
+    public void testAddTaskWithAndWithoutId() {
         Task task0 = new Task("Test 1", "Testing task 1", TaskStatus.NEW, TaskType.TASK, Duration.ofMinutes(20), LocalDateTime.now());
         Task task1 = new Task(1, "Test 2", "Testing task 2", TaskStatus.NEW, TaskType.TASK, Duration.ofMinutes(20), LocalDateTime.now().minusDays(3));
         manager.addNewTask(task0);
@@ -153,14 +151,7 @@ public abstract class TaskManagersTest<T extends TaskManager> {
 
     @Test
     public void checkTaskPriority() {
-        Task task = new Task("Test 1", "Testing task 1", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(3), LocalDateTime.now());
-        Task task2 = new Task("Test 2", "Testing task 2", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(4), LocalDateTime.now().minusDays(2));
-        Task task3 = new Task("Test 3", "Testing task 3", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(10), LocalDateTime.now().minusDays(3));
-        Task task4 = new Task("Test 4", "Testing task 4", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(1), LocalDateTime.now().plusDays(1));
-        manager.addNewTask(task);
-        manager.addNewTask(task2);
-        manager.addNewTask(task3);
-        manager.addNewTask(task4);
+        createTasks(7);
 
         List<Task> prioritizedTasks = manager.getPrioritizedTasks();
 
@@ -186,5 +177,16 @@ public abstract class TaskManagersTest<T extends TaskManager> {
                 new Subtask("SubT3", "Desc3", TaskStatus.NEW, epicId, Duration.ofMinutes(30), LocalDateTime.now().minusDays(3)),
                 new Subtask("SubT4", "Desc4", TaskStatus.NEW, epicId, Duration.ofMinutes(30), LocalDateTime.now().minusDays(4))
         );
+    }
+
+    private void createTasks(int days) {
+        Task task = new Task("Test 1", "Testing task 1", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(3), LocalDateTime.now());
+        Task task2 = new Task("Test 2", "Testing task 2", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(1), LocalDateTime.now().minusDays(days));
+        Task task3 = new Task("Test 3", "Testing task 3", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(3), LocalDateTime.now().minusDays(4));
+        Task task4 = new Task("Test 4", "Testing task 4", TaskStatus.NEW, TaskType.TASK, Duration.ofDays(5), LocalDateTime.now().plusDays(4));
+        manager.addNewTask(task);
+        manager.addNewTask(task2);
+        manager.addNewTask(task3);
+        manager.addNewTask(task4);
     }
 }
