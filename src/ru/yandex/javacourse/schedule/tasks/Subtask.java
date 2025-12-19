@@ -2,6 +2,7 @@ package ru.yandex.javacourse.schedule.tasks;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 public class Subtask extends Task {
 	protected int epicId;
@@ -21,8 +22,12 @@ public class Subtask extends Task {
 		setEpicId(epicId, id);
 	}
 
-	private void setEpicId(int epicId, int id) {
-		if (epicId != id) {
+	private Subtask() {
+		super();
+	}
+
+	private void setEpicId(Integer epicId, Integer id) {
+		if (!Objects.equals(epicId, id)) {
 			this.epicId = epicId;
 		} else {
 			System.out.println("WARN subtask cannot be attached to itself");

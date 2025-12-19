@@ -39,7 +39,7 @@ public class InMemoryTaskManager implements TaskManager {
 		ArrayList<Subtask> tasks = new ArrayList<>();
 		Epic epic = epics.get(epicId);
 		if (epic == null) {
-			return null;
+			throw new NotFoundException("Epic " + epicId + " not found");
 		}
 		epic.getSubtaskIds().forEach(subtaskId -> tasks.add(subtasks.get(subtaskId)));
 		return tasks;
@@ -48,6 +48,9 @@ public class InMemoryTaskManager implements TaskManager {
 	@Override
 	public Task getTask(int id) {
 		final Task task = tasks.get(id);
+		if (task == null) {
+			throw new NotFoundException("Task " + id + " not found");
+		}
 		historyManager.addTask(task);
 		return task;
 	}
@@ -55,6 +58,9 @@ public class InMemoryTaskManager implements TaskManager {
 	@Override
 	public Subtask getSubtask(int id) {
 		final Subtask subtask = subtasks.get(id);
+		if (subtask == null) {
+			throw new NotFoundException("Subtask " + id + " not found");
+		}
 		historyManager.addTask(subtask);
 		return subtask;
 	}
@@ -62,6 +68,9 @@ public class InMemoryTaskManager implements TaskManager {
 	@Override
 	public Epic getEpic(int id) {
 		final Epic epic = epics.get(id);
+		if (epic == null) {
+			throw new NotFoundException("Epic " + id + " not found");
+		}
 		historyManager.addTask(epic);
 		return epic;
 	}
@@ -75,7 +84,8 @@ public class InMemoryTaskManager implements TaskManager {
 			addToPriorityTask(task);
 			return id;
 		}
-		return null;
+		throw new TaskInterceptsWithOtherException(String.format("Task duration from %s to %s intercepts with already existing",
+				task.getStartTime(), task.getEndTime()));
 	}
 
 	private void addToPriorityTask(Task task) {
@@ -92,7 +102,8 @@ public class InMemoryTaskManager implements TaskManager {
 			epics.put(id, epic);
 			return id;
 		}
-		return null;
+		throw new TaskInterceptsWithOtherException(String.format("Task duration from %s to %s intercepts with already existing",
+				epic.getStartTime(), epic.getEndTime()));
 	}
 
 	@Override
@@ -111,40 +122,59 @@ public class InMemoryTaskManager implements TaskManager {
 			updateEpicStatus(epicId);
 			return id;
 		}
-		return null;
+		throw new TaskInterceptsWithOtherException(String.format("Task duration from %s to %s intercepts with already existing",
+				subtask.getStartTime(), subtask.getEndTime()));
 	}
 
 	@Override
 	public void updateTask(Task task) {
-		final int id = task.getId();
-		final Task savedTask = tasks.get(id);
-		if (savedTask == null) {
-			return;
+		if (isTaskNotInterceptsWithOther(task)) {
+			final int id = task.getId();
+			final Task savedTask = tasks.get(id);
+			if (savedTask == null) {
+				throw new NotFoundException("Task " + id + " not found");
+			}
+			tasks.put(id, task);
+		} else {
+			throw new TaskInterceptsWithOtherException(String.format("Task duration from %s to %s intercepts with already existing",
+					task.getStartTime(), task.getEndTime()));
 		}
-		tasks.put(id, task);
 	}
 
 	@Override
 	public void updateEpic(Epic epic) {
-		final Epic savedEpic = epics.get(epic.getId());
-		savedEpic.setName(epic.getName());
-		savedEpic.setDescription(epic.getDescription());
+		if (isTaskNotInterceptsWithOther(epic)) {
+			final Epic savedEpic = epics.get(epic.getId());
+			if (savedEpic == null) {
+				throw new NotFoundException("Epic " + epic.getId() + " not found");
+			}
+			savedEpic.setName(epic.getName());
+			savedEpic.setDescription(epic.getDescription());
+		} else {
+			throw new TaskInterceptsWithOtherException(String.format("Task duration from %s to %s intercepts with already existing",
+					epic.getStartTime(), epic.getEndTime()));
+		}
 	}
 
 	@Override
 	public void updateSubtask(Subtask subtask) {
-		final int id = subtask.getId();
-		final int epicId = subtask.getEpicId();
-		final Subtask savedSubtask = subtasks.get(id);
-		if (savedSubtask == null) {
-			return;
+		if (isTaskNotInterceptsWithOther(subtask)) {
+			final int id = subtask.getId();
+			final int epicId = subtask.getEpicId();
+			final Subtask savedSubtask = subtasks.get(id);
+			if (savedSubtask == null) {
+				throw new NotFoundException("Subtask " + id + " not found");
+			}
+			final Epic epic = epics.get(epicId);
+			if (epic == null) {
+				return;
+			}
+			subtasks.put(id, subtask);
+			updateEpicStatus(epicId);
+		} else {
+			throw new TaskInterceptsWithOtherException(String.format("Task duration from %s to %s intercepts with already existing",
+					subtask.getStartTime(), subtask.getEndTime()));
 		}
-		final Epic epic = epics.get(epicId);
-		if (epic == null) {
-			return;
-		}
-		subtasks.put(id, subtask);
-		updateEpicStatus(epicId);
 	}
 
 	@Override
@@ -253,6 +283,7 @@ public class InMemoryTaskManager implements TaskManager {
 	private boolean isTaskNotInterceptsWithOther(Task checkedTask) {
 		if (checkedTask.getStartTime() != null && checkedTask.getDuration() != null) {
 			return prioritizedTasks.stream()
+					.filter(task -> checkedTask.getId() == null || !task.getId().equals(checkedTask.getId()))
 					.filter(task -> task.getType() != TaskType.EPIC)
 					.noneMatch(task -> (checkedTask.getStartTime().isBefore(task.getEndTime()) && checkedTask.getStartTime().isAfter(task.getStartTime()))
 					|| (checkedTask.getEndTime().isBefore(task.getEndTime()) && checkedTask.getEndTime().isAfter(task.getStartTime()))
